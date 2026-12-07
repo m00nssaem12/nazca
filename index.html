@@ -125,7 +125,7 @@ h2{font-size:22px;margin-bottom:10px}
 @keyframes dust{to{transform:translate(var(--dx),var(--dy)) scale(.3);opacity:0}}
 .board img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
 .covers{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:0;padding:0}
-.cov{background:linear-gradient(145deg,#1b1f3d,#10132a);border:2px solid #2e3466;border-radius:6px;display:flex;align-items:center;justify-content:center;
+.cov{background:linear-gradient(145deg,#1b1f3d,#10132a);border:2px solid #2e3466;border-radius:0;display:flex;align-items:center;justify-content:center;
   transition:transform .7s cubic-bezier(.5,-0.4,.6,1),opacity .6s ease .1s;position:relative}
 .cov::after{content:'';position:absolute;inset:6px;border:1px solid rgba(227,181,75,.35);border-radius:4px}
 .cov .dia,.pslot .dia,.ttile .dia{width:46%;aspect-ratio:1;transform:rotate(45deg);border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;border-radius:4px}
@@ -143,6 +143,7 @@ h2{font-size:22px;margin-bottom:10px}
 .ttile .dia{width:58%}
 .ttile.sel{border-color:var(--gold);box-shadow:0 0 0 3px rgba(227,181,75,.4),0 0 16px rgba(227,181,75,.5);transform:translateY(-4px)}
 .ttile.used{opacity:.2;pointer-events:none}
+.veil{position:absolute;inset:0;background:#10132a;border-radius:6px}
 .cov.deal{animation:deal .5s cubic-bezier(.3,1.5,.5,1) both}
 @keyframes deal{0%{transform:translateY(-60px) rotate(-14deg) scale(.6);opacity:0}100%{transform:none;opacity:1}}
 .cov.flash{box-shadow:0 0 0 3px var(--pink) inset}
@@ -477,7 +478,7 @@ h2.hf::after{transform:scaleX(-1)}
       <div class="code" id="lbCode">----</div>
       <p class="center small muted" id="lbHint">친구들에게 코드를 알려 주세요 (3–6명)</p>
       <div class="qrthumb" id="lbQR" onclick="openQR()" title="QR 크게 보기"></div>
-      <div class="center" style="margin-top:10px"><button class="btn sub sm" onclick="openQR()">QR 크게 보기</button></div>
+      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn sub sm" onclick="openQR()">QR 크게 보기</button><button class="btn sub sm" onclick="copyLink()">링크 복사</button></div>
     </div>
     <div class="panel">
       <div class="lbl">참가자 <span id="lbCount"></span></div>
@@ -665,7 +666,8 @@ h2.hf::after{transform:scaleX(-1)}
       <div id="qrTeam" style="font-size:22px;margin:8px 0 14px"></div>
       <div class="muted small">또는 주소로 들어와 코드 입력</div>
       <div style="color:var(--gold2);font-size:18px;word-break:break-all" id="qrUrl"></div>
-      <p class="muted small" style="margin-top:18px">화면을 누르면 닫혀요</p>
+      <button class="btn sub sm" style="margin-top:16px" onclick="event.stopPropagation();copyLink()">링크 복사</button>
+      <p class="muted small" style="margin-top:14px">화면을 누르면 닫혀요</p>
     </div>
   </div>
 </div>
@@ -831,6 +833,14 @@ const QR = (function(){
   return { encode, svg };
 })();
 const joinURL = code => location.origin + location.pathname + '?room=' + code;
+async function copyLink(){
+  if (!CODE) return; const url = joinURL(CODE); let ok = false;
+  try { await navigator.clipboard.writeText(url); ok = true; } catch(e){}
+  if (!ok){ try { const t = document.createElement('textarea'); t.value = url; t.style.cssText = 'position:fixed;opacity:0;top:0';
+    document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch(e){} }
+  if (ok){ toast('링크를 복사했어요! 학생들에게 붙여 넣어 보내 주세요'); beep(880,.06,'triangle',.06); }
+  else prompt('아래 링크를 복사해 주세요', url);
+}
 function openQR(){
   const s = ST(); if (!CODE) return;
   $('#qrBig').innerHTML = QR.svg(joinURL(CODE));
@@ -1309,8 +1319,10 @@ function buildBoard(key, img, layout){
   const fresh = boardKey === null || boardKey.split('|')[0] !== key.split('|')[0];
   boardKey = key; $('#board').dataset.img = String(!!img);
   let covers = ''; lay.forEach((n,i) => covers += `<div class="cov${fresh?' deal':''}" data-n="${n}" style="animation-delay:${i*70}ms"><div class="dia">${pipHTML(n)}</div></div>`);
-  if (fresh) setTimeout(() => { document.querySelectorAll('#board .cov.deal').forEach(c => { c.classList.remove('deal'); c.style.animationDelay=''; }); beep(700,.04); }, 900);
-  $('#board').innerHTML = (img ? `<img src="${img}" alt="">` : '') + `<div class="covers">${covers}</div>`;
+  if (fresh) setTimeout(() => { document.querySelectorAll('#board .cov.deal').forEach(c => { c.classList.remove('deal'); c.style.animationDelay=''; });
+    const v = document.querySelector('#board .veil'); if (v) v.remove(); beep(700,.04); }, 950);
+  // 타일이 깔리는 동안 그림이 비치지 않도록 불투명 가림막을 먼저 깔아 둠
+  $('#board').innerHTML = (img ? `<img src="${img}" alt="">` : '') + (fresh ? '<div class="veil"></div>' : '') + `<div class="covers">${covers}</div>`;
 }
 const flown = new Set();
 function setVisible(rem, s){
